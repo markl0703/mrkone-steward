@@ -116,7 +116,7 @@
   .inc.playing{background:linear-gradient(90deg,rgba(155,107,255,.28),rgba(155,107,255,.06));margin:0 -16px;padding:10px 16px;box-shadow:inset 3px 0 0 var(--purple)}
   .inc.playing .t{color:#d7c4ff}
   .inc.playing button[data-a="rp"]{background:var(--purple);color:#fff;animation:blink 1s steps(2,start) infinite}
-  .rp button.playing{background:var(--purple);color:#fff;border-color:var(--purple);animation:blink 1s steps(2,start) infinite}
+  .rpgrid button.playing{background:var(--purple);color:#fff;border-color:var(--purple);animation:blink 1s steps(2,start) infinite}
   /* First-run tutorial (Mark 2027-01-01) */
   #tour{position:fixed;inset:0;z-index:50;display:none}
   #tour.on{display:block}
@@ -146,7 +146,7 @@
   .sub-h{margin:2px 0 8px}
   .seg{display:flex;flex-wrap:wrap;gap:6px}
   .seg+.sub-h{margin-top:14px}
-  .rp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .rpgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 
   /* track map */
   #map{width:100%;flex:1;min-height:180px;display:block}
@@ -251,7 +251,7 @@
       <div class="label sub-h">Live camera</div>
       <div class="seg" id="cams"></div>
       <div class="label sub-h">Replay of this driver</div>
-      <div class="rp" id="rps"><button data-rp="10">10 s</button><button data-rp="20">20 s</button><button data-rp="30">30 s</button><button data-rp="60">60 s</button></div>
+      <div class="rpgrid" id="rps"><button data-rp="10">10 s</button><button data-rp="20">20 s</button><button data-rp="30">30 s</button><button data-rp="60">60 s</button></div>
     </section>
     <section class="card mapcard">
       <div class="head"><span class="step">2</span><h2>Track map</h2><span class="hint">click a car</span></div>
