@@ -293,7 +293,7 @@ function createServer({ broadcastingJson, dataDir, publicDir = path.join(__dirna
     }
   }
 
-  const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json' };
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
   const PAGES = { '/': 'index.html', '/steward': 'index.html' };
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
