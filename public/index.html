@@ -112,6 +112,24 @@
   .inc .icars button{height:26px;font:700 13px var(--f-body);letter-spacing:0;text-transform:none;padding:0 9px}
   .inc .icars button.on{background:var(--red);border-color:var(--red);color:#fff}
   .inc.new .t{color:var(--orange)}
+  /* The incident whose replay plays now (Mark 2027-01-01) */
+  .inc.playing{background:linear-gradient(90deg,rgba(155,107,255,.28),rgba(155,107,255,.06));margin:0 -16px;padding:10px 16px;box-shadow:inset 3px 0 0 var(--purple)}
+  .inc.playing .t{color:#d7c4ff}
+  .inc.playing button[data-a="rp"]{background:var(--purple);color:#fff;animation:blink 1s steps(2,start) infinite}
+  .rp button.playing{background:var(--purple);color:#fff;border-color:var(--purple);animation:blink 1s steps(2,start) infinite}
+  /* First-run tutorial (Mark 2027-01-01) */
+  #tour{position:fixed;inset:0;z-index:50;display:none}
+  #tour.on{display:block}
+  #tour .shade{position:absolute;inset:0;background:rgba(3,5,9,.72)}
+  #tour .spot{position:absolute;border-radius:18px;box-shadow:0 0 0 9999px rgba(3,5,9,.72),0 0 0 2px var(--teal),0 0 30px rgba(46,230,214,.35);transition:all .25s ease;pointer-events:none}
+  #tour .box{position:absolute;width:380px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6);transition:all .25s ease}
+  #tour .box::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:16px 16px 0 0;background:var(--grad)}
+  #tour .box h3{font:900 italic 20px var(--f-display);margin:4px 0 8px;text-transform:uppercase}
+  #tour .box p{color:var(--muted);font-size:15px;line-height:1.45}
+  #tour .box p b{color:var(--fg)}
+  #tour .nav{display:flex;align-items:center;gap:8px;margin-top:16px}
+  #tour .dots{display:flex;gap:5px;flex:1}
+  #tour .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)} #tour .dots i.on{background:var(--teal)}
   .empty{padding:14px 0;color:var(--dim);font-weight:600}
 
   /* driver */
@@ -205,11 +223,12 @@
   <select id="chatKey"><option value="28">Enter</option><option value="20">T</option><option value="21">Y</option><option value="41">` (tilde)</option></select>
   <div class="grow"></div>
   <span class="note">ACC must run in a window or borderless: a command brings ACC to the front for a moment, types it in the chat and comes back here.</span>
+  <button id="tourBtn" class="ghost">Tutorial</button>
   <button id="logoutBtn" class="ghost">Log out</button>
 </div>
 <main>
   <!-- 1 FIND -->
-  <div class="col find">
+  <div class="col find" id="colFind">
     <section class="card fill">
       <div class="head"><span class="step">1</span><h2>Standings</h2><span class="hint">click a driver</span></div>
       <div class="body"><table><thead><tr><th>P</th><th>#</th><th>Driver</th><th style="text-align:right">Gap</th><th style="text-align:right">Last lap</th><th style="text-align:right">Speed</th></tr></thead><tbody id="cars"></tbody></table></div>
@@ -221,7 +240,7 @@
   </div>
 
   <!-- 2 WATCH -->
-  <div class="col">
+  <div class="col" id="colWatch">
     <section class="card">
       <div class="head"><span class="step">2</span><h2>Driver</h2></div>
       <div class="driver"><div class="no none" id="dNo">–</div><div><div class="nm" id="dName">No driver chosen</div><div class="sub" id="dSub"><span class="muted">Click a name, a car on the map or an incident</span></div></div></div>
@@ -242,7 +261,7 @@
   </div>
 
   <!-- 3 DECIDE -->
-  <div class="col">
+  <div class="col" id="colDecide">
     <section class="card">
       <div class="head"><span class="step">3</span><h2>Penalty</h2></div>
       <div class="kind" id="penKind"><button data-k="race">Race penalty<small>events · this race only</small></button><button data-k="site">MRKOne penalty<small>public lobbies · driver record</small></button></div>
@@ -259,6 +278,7 @@
     </section>
   </div>
 </main>
+<div id="tour"><div class="spot" id="tourSpot"></div><div class="box" id="tourBox"><div class="label" id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p><div class="nav"><div class="dots" id="tourDots"></div><button class="ghost sm" id="tourSkip">Skip</button><button class="sm" id="tourBack">Back</button><button class="primary sm" id="tourNext">Next</button></div></div></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -288,6 +308,9 @@ const REASONS = ['Causing a collision', 'Unsafe rejoin', 'Blocking', 'Brake test
 let penKind = localStorage.getItem('mrkoneStewardPenKind') === 'site' ? 'site' : 'race';
 // The steward's view is the car seen from behind unless another camera is picked (Mark 2026-12-11).
 let D = null, sel = null, pen = null, cam = 'Drivable', reason = '', srp = 2, ban = '3d';
+// What we asked ACC to replay: an incident (its time) or the last n seconds; cleared when ACC goes back to live.
+let playing = null;
+function startReplay(what, body) { playing = { ...what, asked: Date.now(), seen: false }; lastIncs = ''; cmd(body); draw(); }
 
 // ---------- penalty ----------
 function drawPenKind() {
@@ -385,7 +408,7 @@ $('cars').onpointerdown = (e) => { const tr = e.target.closest('tr[data-i]'); if
 $('cams').onpointerdown = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; cam = b.dataset.set; lastFix = Date.now(); const i = sel != null ? sel : D && D.session && D.session.focusedCarIndex; if (i != null && i >= 0) look(i); draw(); };
 $('rps').onpointerdown = (e) => {
   const b = e.target.closest('[data-rp]'); if (!b || b.disabled || sel == null || !D || !D.session) return;
-  const sec = +b.dataset.rp; cmd({ cmd: 'replay', seconds: sec, carIndex: sel, set: cam, camera: camOf(cam), from: Math.max(0, D.session.sessionTime - sec * 1000) });
+  const sec = +b.dataset.rp; startReplay({ rp: sec }, { cmd: 'replay', seconds: sec, carIndex: sel, set: cam, camera: camOf(cam), from: Math.max(0, D.session.sessionTime - sec * 1000) });
 };
 $('incs').onpointerdown = (e) => {
   const b = e.target.closest('button'); if (!b || !D) return;
@@ -394,7 +417,7 @@ $('incs').onpointerdown = (e) => {
   select(i, false);
   // Watch: from 8 s before the first contact to 5 s after the last one, at most a minute, with the chosen camera.
   const len = Math.min(60, Math.max(13, Math.round((+b.dataset.e - +b.dataset.t) / 1000) + 13));
-  cmd({ cmd: 'replay', seconds: len, carIndex: i, set: cam, camera: camOf(cam), from: Math.max(0, +b.dataset.t - 8000) });
+  startReplay({ inc: b.dataset.k }, { cmd: 'replay', seconds: len, carIndex: i, set: cam, camera: camOf(cam), from: Math.max(0, +b.dataset.t - 8000) });
 };
 $('mapCars').onpointerdown = (e) => { const g = e.target.closest('[data-i]'); if (g) select(+g.dataset.i, true); };
 
@@ -414,6 +437,7 @@ function draw() {
   $('sess').innerHTML = D.connected ? `<span class="t">${esc(type)}</span><span class="muted">${esc(track)}</span>${left !== null ? `<span class="clock">${fmtClock(left)}</span>` : ''}` : '';
   // live or replay, big and clear
   const inReplay = !!s.replay;
+  if (playing) { if (inReplay) playing.seen = true; else if (playing.seen || Date.now() - playing.asked > 5000) { playing = null; lastIncs = ''; } }
   $('mode').className = 'mode ' + (inReplay ? 'rp' : 'live'); $('mode').textContent = inReplay ? '▶ REPLAY' : '● LIVE';
   $('rpbar').classList.toggle('on', inReplay);
   if (inReplay) {
@@ -453,19 +477,20 @@ function draw() {
   // watch
   const sets = Object.keys((D.track && D.track.cameraSets) || { set1: 1, set2: 1, Helicam: 1, Onboard: 1 });
   $('cams').innerHTML = sets.map((k) => `<button data-set="${esc(k)}" class="${k === cam ? 'on' : ''}"${sel == null ? ' disabled' : ''}>${esc(CAM_NAMES[k] || k)}</button>`).join('');
-  for (const b of $('rps').children) b.disabled = sel == null;
+  for (const b of $('rps').children) { b.disabled = sel == null; b.classList.toggle('playing', !!playing && playing.rp === +b.dataset.rp); }
   $('watchHint').textContent = sel == null ? 'choose a driver first' : 'camera: ' + (CAM_NAMES[cam] || cam);
   // incidents
   const incs = st.contacts || [];
-  const incKey = JSON.stringify(incs.map((x) => [x.at, x.count, x.cars.length])) + sel + (incs[0] && Date.now() - incs[0].last < 15000);
+  const incKey = JSON.stringify(incs.map((x) => [x.at, x.count, x.cars.length])) + sel + (incs[0] && Date.now() - incs[0].last < 15000) + (playing && playing.inc);
   if (incKey !== lastIncs) {
     lastIncs = incKey;
     $('incs').innerHTML = incs.length ? incs.map((x, n) => {
       const t = x.sessionTime > 0 ? Math.floor(x.sessionTime / 60000) + ':' + String(Math.floor(x.sessionTime / 1000) % 60).padStart(2, '0') : '';
       const first = (x.cars.find((c) => c.carIndex === sel) || x.cars[0]).carIndex;
       const fresh = n === 0 && Date.now() - x.last < 15000;
-      return `<div class="inc${fresh ? ' new' : ''}"><div class="ih"><span class="t">${t}</span><span class="d">${x.lap ? 'Lap ' + x.lap + ' · ' : ''}${x.cars.length} car${x.cars.length > 1 ? 's' : ''}${x.count > x.cars.length ? ` <small>(${x.count} contacts)</small>` : ''}</span>` +
-        `<button class="sm primary" data-a="rp" data-i="${first}" data-t="${x.sessionTime}" data-e="${x.endTime}">▶ Watch</button></div>` +
+      const k = String(x.at), on = !!playing && playing.inc === k;
+      return `<div class="inc${fresh ? ' new' : ''}${on ? ' playing' : ''}"><div class="ih"><span class="t">${t}</span><span class="d">${x.lap ? 'Lap ' + x.lap + ' · ' : ''}${x.cars.length} car${x.cars.length > 1 ? 's' : ''}${x.count > x.cars.length ? ` <small>(${x.count} contacts)</small>` : ''}</span>` +
+        `<button class="sm primary" data-a="rp" data-k="${k}" data-i="${first}" data-t="${x.sessionTime}" data-e="${x.endTime}">${on ? '▶ Playing' : '▶ Watch'}</button></div>` +
         `<div class="icars">${x.cars.map((c) => `<button data-a="sel" data-i="${c.carIndex}" class="${c.carIndex === sel ? 'on' : ''}">#${esc(c.number)} ${esc(c.name)}</button>`).join('')}</div></div>`;
     }).join('') : '<div class="empty">None yet this session</div>';
   }
@@ -515,6 +540,46 @@ function drawMap() {
     return `<g class="${cls}" data-i="${c.carIndex}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="${c.carIndex === sel ? 10 : 8}" fill="#172033"/><text>${esc(c.entry.raceNumber)}</text></g>`;
   }).join('');
 }
+
+// ---------- tutorial: shown once after installing (Mark 2027-01-01), again from Settings ----------
+const TOUR = [
+  [null, 'Welcome, steward', 'MRKOne Steward lets you <b>watch, replay and penalise</b> while you sit on the server in ACC as a spectator. This short tour shows where everything is.'],
+  ['conn', 'Connection to ACC', 'Start ACC, join the server as a <b>spectator</b> and keep ACC in a window or borderless. This shows <b>Connected</b> once MRKOne Steward talks to ACC.'],
+  ['strip', 'Log in as steward', 'Find your <b>6-digit steward code</b> on the site: Stewards, tab In game. Type it here and press <b>Log in</b>. Until then every penalty stays locked.'],
+  ['colFind', '1 · Find', 'The <b>standings</b> and the <b>incidents</b> ACC reported. Click a driver to choose them. <b>▶ Watch</b> replays an incident; the one playing turns <b>purple</b>.'],
+  ['colWatch', '2 · Watch', 'The chosen driver with ELO and SR, the <b>live cameras</b>, a <b>replay</b> of their last 10 to 60 seconds and the <b>track map</b>: click a car there to choose it.'],
+  ['colDecide', '3 · Decide', '<b>Race penalty</b> for events (time, drive through, stop & go, DSQ), <b>MRKOne penalty</b> for public lobbies (warning, SR points, temp ban, kick). Check the command, then <b>Send in game</b>.'],
+  ['mode', 'Live or replay', 'Always check here what ACC shows now. During a replay a <b>purple bar</b> shows the car, the camera and the time left.'],
+  ['gear', 'Settings', 'Change your code, the <b>ACC chat key</b>, log out or open this <b>tutorial</b> again. Good luck, and race clean!'],
+];
+let tourAt = -1;
+function tourShow(i) {
+  tourAt = i; const [id, title, text] = TOUR[i];
+  $('tour').classList.add('on');
+  $('tourStep').textContent = 'Step ' + (i + 1) + ' of ' + TOUR.length;
+  $('tourTitle').textContent = title; $('tourText').innerHTML = text;
+  $('tourDots').innerHTML = TOUR.map((_, n) => '<i class="' + (n === i ? 'on' : '') + '"></i>').join('');
+  $('tourBack').style.visibility = i ? '' : 'hidden';
+  $('tourNext').textContent = i === TOUR.length - 1 ? 'Start' : 'Next';
+  let el = id && $(id); if (el && el.offsetParent === null && id === 'strip') el = $('stew');
+  const box = $('tourBox'), spot = $('tourSpot');
+  const r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+  if (!r) { spot.style.cssText = 'left:50%;top:50%;width:0;height:0'; box.style.left = (innerWidth - 380) / 2 + 'px'; box.style.top = innerHeight / 2 - 110 + 'px'; return; }
+  const p = 6; spot.style.cssText = 'left:' + (r.left - p) + 'px;top:' + (r.top - p) + 'px;width:' + (r.width + 2 * p) + 'px;height:' + (r.height + 2 * p) + 'px';
+  const bh = box.offsetHeight || 220;
+  let left = r.right + 18, top = r.top;
+  if (left + 380 > innerWidth - 10) left = r.left - 398;
+  if (left < 10) { left = Math.min(Math.max(10, r.left), innerWidth - 390); top = r.bottom + 16; if (top + bh > innerHeight - 10) top = r.top - bh - 16; }
+  box.style.left = left + 'px'; box.style.top = Math.max(10, Math.min(top, innerHeight - bh - 10)) + 'px';
+}
+function tourEnd() { $('tour').classList.remove('on'); tourAt = -1; localStorage.setItem('mrkoneStewardTour', '1'); }
+$('tourNext').onclick = () => tourAt < TOUR.length - 1 ? tourShow(tourAt + 1) : tourEnd();
+$('tourBack').onclick = () => tourAt > 0 && tourShow(tourAt - 1);
+$('tourSkip').onclick = tourEnd;
+$('tourBtn').onclick = () => { $('settings').classList.remove('on'); $('gear').classList.remove('on'); tourShow(0); };
+addEventListener('resize', () => tourAt >= 0 && tourShow(tourAt));
+addEventListener('keydown', (e) => { if (tourAt < 0) return; if (e.key === 'Escape') tourEnd(); else if (e.key === 'ArrowRight' || e.key === 'Enter') $('tourNext').click(); else if (e.key === 'ArrowLeft') $('tourBack').click(); });
+if (!localStorage.getItem('mrkoneStewardTour')) setTimeout(() => tourShow(0), 600);
 
 let raf = 0;
 const es = new EventSource('/stream');
