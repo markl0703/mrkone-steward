@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MRKOne Steward</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* Live steward tab (Mark 2026-12-11): watch, replay and penalise while sitting in ACC as a spectator. */
+  :root{--cyan:#20c8f2;--cyan-2:#0a8fd6;--bg:#060a10;--panel:#0c1420;--panel-2:#111c2b;--line:rgba(120,200,240,.14);--text:#eef6fb;--muted:#8aa0b2;
+        --green:#3ddc84;--red:#ff4d5e;--purple:#b46bff;--gold:#f5c542;--f:'Barlow Condensed','Arial Narrow',Arial,sans-serif;--mono:'JetBrains Mono',Consolas,monospace}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--f);font-size:17px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:3px solid var(--red)}
+  header img{width:40px;height:40px;border-radius:5px}
+  .brand{font-weight:900;font-style:italic;font-size:26px} .brand span{color:var(--red)}
+  .pill{padding:3px 10px;border-radius:3px;font-weight:800;font-size:14px;letter-spacing:1.5px;background:var(--red);color:#2a0006}
+  .pill.ok{background:var(--green);color:#03210f} .pill.ro{background:var(--gold);color:#1a1300}
+  .sess{color:var(--muted);font-weight:700;letter-spacing:1.5px;text-transform:uppercase} .sess b{color:var(--text);font-family:var(--mono);font-size:18px;letter-spacing:0}
+  .grow{flex:1}
+  a.nav{color:var(--cyan);font-weight:800;letter-spacing:1px;text-decoration:none;border:1px solid var(--line);padding:5px 10px;border-radius:4px}
+  input,select,textarea{background:#0a121d;border:1px solid var(--line);color:var(--text);font-family:var(--f);font-size:17px;padding:5px 9px;border-radius:4px}
+  button{background:#14243a;border:1px solid var(--line);color:var(--text);font-family:var(--f);font-weight:800;font-size:15px;letter-spacing:1px;padding:5px 10px;border-radius:4px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--cyan)} button.on{background:var(--cyan);color:#02121c;border-color:var(--cyan)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.red{background:var(--red);color:#2a0006;border-color:var(--red)}
+  /* What ACC shows right now: live or a replay (Mark 2026-12-11: it was unclear) */
+  .mode{padding:4px 12px;border-radius:3px;font-weight:900;font-size:16px;letter-spacing:2px}
+  .mode.live{background:rgba(61,220,132,.15);color:var(--green);border:1px solid var(--green)}
+  .mode.rp{background:var(--purple);color:#fff;animation:blink 1s steps(2,start) infinite}
+  @keyframes blink{50%{opacity:.55}}
+  #rpbar{display:none;align-items:center;gap:16px;padding:10px 16px;background:linear-gradient(90deg,#4b1f86,#2a1450);border-bottom:2px solid var(--purple);font-weight:800;font-size:20px}
+  #rpbar.on{display:flex}
+  #rpbar .big{font-weight:900;font-style:italic;font-size:26px;letter-spacing:2px}
+  #rpLeft{font-family:var(--mono);font-size:22px}
+  #login{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#1a0d12;border-bottom:1px solid var(--line)}
+  #login.in{background:#0c1d14}
+  #login .st{font-weight:800;letter-spacing:1px}
+  main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 430px 380px;min-height:0}
+  section{overflow:auto;padding:8px 12px}
+  aside{border-left:1px solid var(--line);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;background:var(--panel)}
+  table{width:100%;border-collapse:collapse}
+  th{position:sticky;top:0;background:var(--bg);text-align:left;font-size:13px;letter-spacing:2px;color:var(--muted);padding:6px;font-weight:800}
+  td{padding:4px 6px;border-top:1px solid rgba(255,255,255,.05);white-space:nowrap}
+  tr.car{cursor:pointer} tr.car:hover{background:rgba(32,200,242,.06)}
+  tr.car.sel{background:linear-gradient(90deg,rgba(255,77,94,.35),rgba(255,77,94,.08))}
+  tr.car.focus td.nm::after{content:" ●";color:var(--cyan)}
+  td.pos{width:38px;text-align:center;font-weight:900;font-style:italic;font-size:20px}
+  td.num span{display:inline-block;min-width:36px;text-align:center;background:rgba(255,255,255,.08);border-radius:3px;font-weight:800;font-style:italic}
+  td.nm{font-weight:800;text-transform:uppercase;font-size:18px}
+  td.r{font-family:var(--mono);font-size:15px;text-align:right}
+  .tag{padding:1px 6px;border-radius:3px;font-weight:800;font-size:13px;margin-left:4px}
+  .tag.pit{background:var(--gold);color:#1a1300} .tag.pen{background:var(--red);color:#fff}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+  .card h3{font-weight:800;font-size:14px;letter-spacing:2.5px;color:var(--cyan);margin-bottom:8px;text-transform:uppercase;display:flex;justify-content:space-between}
+  .card h3 small{color:var(--muted);letter-spacing:1px;font-size:13px}
+  .btns{display:flex;flex-wrap:wrap;gap:6px}
+  .who{font-size:26px;font-weight:900;font-style:italic;text-transform:uppercase}
+  .who small{display:block;font-size:15px;font-style:normal;font-weight:600;color:var(--muted);text-transform:none}
+  .muted{color:var(--muted)}
+  .pens button{min-width:72px}
+  /* Race penalties (accd's time penalties, for events) apart from the site's (warning, SR, ban; public lobbies), Mark 2026-12-11 */
+  .seg{display:flex;gap:0;margin-bottom:8px;border:1px solid #26384d;border-radius:4px;overflow:hidden}
+  .seg button{flex:1;border:0;border-radius:0;background:transparent;padding:8px 6px;line-height:1.15}
+  .seg button small{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;opacity:.7}
+  .seg button.on{background:var(--cyan);color:#06121d}
+  .penInfo{font-size:12px;margin-bottom:8px}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .preview{margin-top:10px;font-family:var(--mono);font-size:15px;background:#05090e;border:1px solid var(--line);padding:8px;border-radius:4px;min-height:36px;word-break:break-all}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px} .chips button{font-size:13px;padding:3px 7px}
+  .inc{padding:7px 0;border-top:1px solid rgba(255,255,255,.06)}
+  .inc .ih{display:flex;align-items:center;gap:8px}
+  .inc .icars{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;padding-left:64px}
+  .inc .icars button.on{background:var(--red);border-color:var(--red);color:#fff}
+  .inc .t{font-family:var(--mono);font-size:14px;color:var(--muted);width:56px}
+  .inc .d{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .inc button{font-size:13px;padding:3px 7px}
+  .log div{font-family:var(--mono);font-size:13px;padding:3px 0;border-top:1px solid rgba(255,255,255,.05)}
+  .log .bad{color:var(--red)} .log .good{color:var(--green)}
+  /* Track map (Mark 2026-12-11): built from where the cars drove, like the overlay's */
+  #map{width:100%;height:auto;display:block}
+  #map .tk{fill:none;stroke-linejoin:round;stroke-linecap:round}
+  #map .tk.o{stroke:#26384d;stroke-width:13} #map .tk.i{stroke:#0b1522;stroke-width:8}
+  #map .car{cursor:pointer}
+  #map .car circle{stroke:#eef6fb;stroke-width:1.5}
+  #map .car text{font-family:var(--f);font-weight:800;font-size:10px;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  #map .car.pit{opacity:.35}
+  #map .car.sel circle{fill:var(--red);stroke:#fff;stroke-width:2.5}
+  #map .car.inc circle{fill:#ff9f1a}
+  #map .car.foc circle{stroke:var(--cyan);stroke-width:3}
+  #map .wait{fill:var(--muted);font-family:var(--f);font-size:15px;font-weight:700;letter-spacing:2px;text-anchor:middle}
+  .warnbox{padding:8px 10px;border-radius:4px;background:rgba(245,197,66,.12);color:var(--gold);font-weight:700;font-size:15px}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.jpg" alt="">
+  <div class="brand">MRKOne <span>Steward</span></div>
+  <span class="pill" id="conn">NO ACC</span>
+  <span id="mode" class="mode live">● LIVE</span>
+  <div class="sess" id="sess"></div>
+  <div class="grow"></div>
+</header>
+<div id="rpbar"><span class="big">▶ REPLAY</span><span id="rpInfo"></span><span class="grow"></span><span id="rpLeft"></span></div>
+<div id="login">
+  <span class="st" id="loginSt">Not logged in: commands are locked</span>
+  <div class="grow"></div>
+  <label class="muted">Steward code</label>
+  <input id="code" type="password" inputmode="numeric" maxlength="6" size="8" placeholder="••••••" autocomplete="off">
+  <button id="saveCode">Save</button>
+  <label class="muted">ACC chat key</label>
+  <select id="chatKey"><option value="28">Enter</option><option value="20">T</option><option value="21">Y</option><option value="41">` (tilde)</option></select>
+  <button id="loginBtn" class="red">Log in</button>
+</div>
+<main>
+  <section>
+    <table><thead><tr><th>P</th><th>#</th><th>Driver</th><th style="text-align:right">Gap</th><th style="text-align:right">Last</th><th></th></tr></thead><tbody id="cars"></tbody></table>
+  </section>
+  <aside>
+    <div class="card">
+      <h3>Driver <small id="selHint">click a name</small></h3>
+      <div class="who" id="who">—</div>
+      <div class="row"><select id="pick" style="flex:1"></select></div>
+    </div>
+    <div class="card">
+      <h3>Watch live</h3>
+      <div class="btns" id="cams"></div>
+    </div>
+    <div class="card">
+      <h3>Replay <small>camera above</small></h3>
+      <div class="btns">
+        <button data-rp="10">Last 10 s</button><button data-rp="20">Last 20 s</button><button data-rp="30">Last 30 s</button><button data-rp="60">Last 60 s</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Penalty</h3>
+      <div class="seg" id="penKind"><button data-k="race">Race penalties <small>events</small></button><button data-k="site">MRKOne penalties <small>public lobbies</small></button></div>
+      <div class="muted penInfo" id="penInfo"></div>
+      <div class="btns pens" id="pens"></div>
+      <div id="extra"></div>
+      <div class="preview" id="preview">Pick a driver and a penalty</div>
+      <div class="row"><button id="send" class="red" disabled>Send in game</button><span class="muted" id="sendHint"></span></div>
+    </div>
+  </aside>
+  <aside>
+    <div class="card"><h3>Track map <small id="mapHint">click a car</small></h3><svg id="map" viewBox="0 0 400 290"><g id="mapTrack"></g><g id="mapCars"></g></svg></div>
+    <div class="card"><h3>Incidents <small>contacts ACC reported</small></h3><div id="incs"><div class="muted">None yet this session</div></div></div>
+    <div class="card"><h3>Sent</h3><div class="log" id="log"><div class="muted">Nothing yet</div></div></div>
+    <div class="warnbox">ACC must run in a window or borderless: each command brings ACC to the front for a moment, types it in the chat and comes back here.</div>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const cmd = (body) => fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ ok: false }));
+const fmtLap = (ms) => !ms || ms <= 0 || ms > 3.6e6 ? '' : Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
+const nameOf = (c) => { const d = c.entry.drivers[c.entry.currentDriver] || c.entry.drivers[0] || {}; return `${d.first || ''} ${d.last || ''}`.trim(); };
+const CAM_NAMES = { set1: 'TV 1', set2: 'TV 2', Helicam: 'Heli', Onboard: 'Onboard', Drivable: 'Chase', pitlane: 'Pit lane', setVR: 'VR' };
+// The penalties of the in-game steward commands (welcome.c steward_cmd, accd race penalties).
+const PENS = [
+  ['tp5', '+5 s', null, 'race'], ['tp5c', '+5 s collision', null, 'race'], ['tp15', '+15 s', null, 'race'], ['tp15c', '+15 s collision', null, 'race'],
+  ['dt', 'Drive through', null, 'race'], ['dtc', 'DT collision', null, 'race'], ['sg10', 'Stop & go 10', null, 'race'], ['sg20', 'Stop & go 20', null, 'race'], ['sg30', 'Stop & go 30', null, 'race'],
+  ['dq', 'Disqualify', null, 'race'], ['clear', 'Clear penalties', null, 'race'], ['cleartp', 'Clear time pen.', null, 'race'],
+  ['warn', 'Warning', 'reason', 'site'], ['srp', 'SR points', 'srp', 'site'], ['tempban', 'Temp ban', 'ban', 'site'], ['kick', 'Kick', null, 'site'],
+];
+const PEN_INFO = {
+  race: 'In this race only: time penalties, drive through, stop & go and disqualification. For events.',
+  site: 'On the driver\'s MRKOne record: warning, Safety Rating points or a ban from all servers. For public lobbies.',
+};
+let penKind = localStorage.getItem('mrkoneStewardPenKind') === 'site' ? 'site' : 'race';
+const REASONS = ['Causing a collision', 'Unsafe rejoin', 'Blocking', 'Brake testing', 'Intentional wrecking', 'Ignoring blue flags', 'Divebomb', 'Abusive chat'];
+// The steward's view is always the driver's own view unless another camera is picked (Mark 2026-12-11).
+let D = null, sel = null, pen = null, cam = 'Drivable', reason = '', srp = 2, ban = '3d', codeTyped = false;
+
+function drawPenKind() {
+  for (const b of $('penKind').children) b.classList.toggle('on', b.dataset.k === penKind);
+  $('penInfo').textContent = PEN_INFO[penKind];
+  $('pens').innerHTML = PENS.filter((p) => p[3] === penKind).map(([k, l]) => `<button data-pen="${k}">${esc(l)}</button>`).join('');
+}
+$('penKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; penKind = b.dataset.k; localStorage.setItem('mrkoneStewardPenKind', penKind); pen = null; drawPenKind(); drawPen(); };
+drawPenKind();
+$('pens').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pen = pen === b.dataset.pen ? null : b.dataset.pen; drawPen(); };
+function drawPen() {
+  for (const b of $('pens').children) b.classList.toggle('on', b.dataset.pen === pen);
+  const p = PENS.find((x) => x[0] === pen); const kind = p && p[2];
+  let h = '';
+  if (kind === 'srp') h += `<div class="row"><label class="muted">SR points</label><select id="srp">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option${n === srp ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  if (kind === 'ban') h += `<div class="row"><label class="muted">Length</label><select id="ban"><option value="3d"${ban === '3d' ? ' selected' : ''}>3 days</option><option value="7d"${ban === '7d' ? ' selected' : ''}>7 days</option></select></div>`;
+  if (kind) h += `<div class="row"><input id="reason" style="flex:1" maxlength="120" placeholder="Reason (required)" value="${esc(reason)}"></div><div class="chips">${REASONS.map((r) => `<button data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>`;
+  $('extra').innerHTML = h;
+  if ($('srp')) $('srp').onchange = (e) => { srp = +e.target.value; preview(); };
+  if ($('ban')) $('ban').onchange = (e) => { ban = e.target.value; preview(); };
+  if ($('reason')) $('reason').oninput = (e) => { reason = e.target.value; preview(); };
+  for (const b of $('extra').querySelectorAll('[data-r]')) b.onclick = () => { reason = b.dataset.r; $('reason').value = reason; preview(); };
+  preview();
+}
+function line() {
+  const car = sel != null && D && D.cars.find((c) => c.carIndex === sel);
+  const p = PENS.find((x) => x[0] === pen);
+  if (!car || !p) return null;
+  const n = car.entry.raceNumber, kind = p[2], r = reason.trim();
+  if (kind && !r) return { text: null, car };
+  if (kind === 'reason') return { text: `/warn ${n} ${r}`, car };
+  if (kind === 'srp') return { text: `/srp ${n} ${srp} ${r}`, car };
+  if (kind === 'ban') return { text: `/tempban ${n} ${ban} ${r}`, car };
+  return { text: `/${pen} ${n}`, car };
+}
+function preview() {
+  const l = line();
+  $('preview').textContent = !l ? 'Pick a driver and a penalty' : l.text ? l.text + '   →   ' + nameOf(l.car) : 'Add a reason';
+  const ok = !!(l && l.text) && D && D.steward && D.steward.loggedIn && !D.steward.busy;
+  $('send').disabled = !ok;
+  $('sendHint').textContent = D && D.steward && !D.steward.loggedIn ? 'Log in first' : D && D.steward && D.steward.busy ? 'Typing in ACC…' : '';
+}
+$('send').onclick = async () => {
+  const l = line(); if (!l || !l.text) return;
+  if (!confirm(`Send to the game?\n\n${l.text}\n\n#${l.car.entry.raceNumber} ${nameOf(l.car)}`)) return;
+  const r = await cmd({ cmd: 'steward-cmd', text: l.text });
+  if (!r.ok) alert('Not sent: log in first, or the command is not allowed.');
+  else { pen = null; reason = ''; drawPen(); }
+};
+$('saveCode').onclick = async () => { const code = $('code').value.replace(/\D/g, ''); if (code.length !== 6) return alert('The steward code has 6 digits (stewards page on the site, tab In game).'); await cmd({ cmd: 'steward-settings', code }); $('code').value = ''; codeTyped = false; };
+$('code').oninput = () => { codeTyped = true; };
+$('chatKey').onchange = (e) => cmd({ cmd: 'steward-settings', chatKey: +e.target.value });
+$('loginBtn').onclick = async () => {
+  if (D && D.steward && D.steward.loggedIn) { await cmd({ cmd: 'steward-logout' }); return; }
+  if (!D || !D.settings.steward.hasCode) return alert('Save your steward code first.');
+  const r = await cmd({ cmd: 'steward-login' }); if (!r.ok) alert('Could not log in: save your 6-digit code first.');
+};
+function camOf(set) {
+  const sets = (D && D.track && D.track.cameraSets) || {};
+  // The default: the car seen from behind (Mark 2026-12-11), ACC's Chase camera.
+  if (set === 'Drivable') { const l = sets.Drivable || []; return l.find((c) => /^chase$/i.test(c)) || l.find((c) => /chase/i.test(c)) || ''; }
+  return '';
+}
+const look = (i) => cmd({ cmd: 'focus', carIndex: i, set: cam, camera: camOf(cam) });
+// ACC goes back to its own camera after a replay, and as a spectator now and then by itself: put the chosen camera back.
+let wasReplay = false, lastFix = 0, lastIncs = '';
+function keepCamera() {
+  const s = D && D.session; if (!s || !D.connected) return;
+  const now = Date.now();
+  if (s.replay) { wasReplay = true; return; }
+  const car = sel != null ? sel : s.focusedCarIndex;
+  if (car == null || car < 0 || now - lastFix < 2500) return;
+  if (wasReplay || s.cameraSet !== cam || s.focusedCarIndex !== car) { wasReplay = false; lastFix = now; look(car); }
+}
+function select(i, look) {
+  sel = i; preview(); draw();
+  if (look) { lastFix = Date.now(); cmd({ cmd: 'focus', carIndex: i, set: cam, camera: camOf(cam) }); }
+}
+$('pick').onchange = (e) => e.target.value !== '' && select(+e.target.value, true);
+// pointerdown, not click: the lists are redrawn 5 times a second, and a click needs the same element on press and release.
+$('cars').onpointerdown = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) select(+tr.dataset.i, true); };
+$('cams').onpointerdown = (e) => { const b = e.target.closest('button'); if (!b) return; cam = b.dataset.set; lastFix = Date.now(); const i = sel != null ? sel : D && D.session && D.session.focusedCarIndex; if (i != null && i >= 0) look(i); draw(); };
+document.querySelector('[data-rp]').parentNode.onpointerdown = (e) => {
+  const b = e.target.closest('[data-rp]'); if (!b || sel == null || !D || !D.session) return;
+  const sec = +b.dataset.rp; cmd({ cmd: 'replay', seconds: sec, carIndex: sel, set: cam, camera: camOf(cam), from: Math.max(0, D.session.sessionTime - sec * 1000) });
+};
+$('incs').onpointerdown = (e) => {
+  const b = e.target.closest('button'); if (!b || !D) return;
+  const i = +b.dataset.i;
+  if (b.dataset.a === 'sel') return select(i, true);
+  select(i, false);
+  // Watch uses the chosen camera: the driver's own view unless another one is picked (Mark 2026-12-11).
+  // From 8 s before the first contact to 5 s after the last one, at most a minute.
+  const len = Math.min(60, Math.max(13, Math.round((+b.dataset.e - +b.dataset.t) / 1000) + 13));
+  cmd({ cmd: 'replay', seconds: len, carIndex: i, set: cam, camera: camOf(cam), from: Math.max(0, +b.dataset.t - 8000) });
+};
+let lastCars = '';
+function draw() {
+  if (!D) return;
+  const s = D.session || {};
+  $('conn').className = 'pill' + (D.connected ? (D.readOnly ? ' ro' : ' ok') : '');
+  $('conn').textContent = D.connected ? (D.readOnly ? 'READ-ONLY' : D.stuck ? 'ACC IGNORES COMMANDS: REJOIN SERVER' : 'CONNECTED') : 'NO ACC';
+  if (D.stuck) $('conn').className = 'pill';
+  const left = s.sessionEndTime > 0 ? Math.max(0, Math.round(s.sessionEndTime / 1000)) : null;
+  $('sess').innerHTML = `${esc(({ 0: 'Practice', 4: 'Qualifying', 10: 'Race' })[s.sessionType] || 'Session')} · ${esc(((D.track && D.track.name) || '').replace(/_/g, ' '))}${left !== null ? ` · <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>` : ''}`;
+  // Live or replay, big and clear.
+  const inReplay = !!s.replay;
+  $('mode').className = 'mode ' + (inReplay ? 'rp' : 'live'); $('mode').textContent = inReplay ? '▶ REPLAY' : '● LIVE';
+  $('rpbar').classList.toggle('on', inReplay);
+  if (inReplay) {
+    const fc = D.cars.find((c) => c.carIndex === s.focusedCarIndex);
+    $('rpInfo').textContent = (fc ? '#' + fc.entry.raceNumber + ' ' + nameOf(fc) : '') + (s.cameraSet ? '  ·  ' + (CAM_NAMES[s.cameraSet] || s.cameraSet) : '');
+    const left = s.replayRemaining > 1000 ? Math.ceil(s.replayRemaining / 1000) : null; // ACC gives ms
+    $('rpLeft').textContent = left !== null && left < 600 ? left + ' s left' : '';
+  }
+  const st = D.steward || {};
+  $('login').classList.toggle('in', !!st.loggedIn);
+  $('loginSt').textContent = st.loggedIn ? 'Logged in as steward: commands go to the game chat' : D.settings.steward.hasCode ? 'Not logged in: commands are locked. Sit on the server in ACC, then press Log in' : 'Save your steward code (site, Stewards, tab In game), then Log in';
+  $('loginBtn').textContent = st.loggedIn ? 'Log out' : 'Log in';
+  if (!codeTyped) $('code').placeholder = D.settings.steward.hasCode ? 'saved' : '••••••';
+  if (document.activeElement !== $('chatKey')) $('chatKey').value = String(D.settings.steward.chatKey);
+  // standings
+  const cars = D.cars.slice().sort((a, b) => a.position - b.position);
+  const lead = cars[0];
+  $('cars').innerHTML = cars.map((c) => {
+    const gap = lead && c !== lead && lead.laps - c.laps >= 1 ? `+${lead.laps - c.laps}L` : '';
+    return `<tr class="car${c.carIndex === sel ? ' sel' : ''}${s.focusedCarIndex === c.carIndex ? ' focus' : ''}" data-i="${c.carIndex}"><td class="pos">${c.position}</td><td class="num"><span>${esc(c.entry.raceNumber)}</span></td>`+
+      `<td class="nm">${esc(nameOf(c))}${c.location >= 2 ? '<span class="tag pit">PIT</span>' : ''}${c.penalty ? `<span class="tag pen">${esc(c.penalty)}</span>` : ''}</td>`+
+      `<td class="r">${gap}</td><td class="r">${fmtLap(c.lastLap && c.lastLap.ms)}</td><td class="r">${c.kmh || 0} km/h</td></tr>`;
+  }).join('');
+  const pickKey = cars.map((c) => c.carIndex + nameOf(c)).join('|') + sel;
+  if (pickKey !== lastCars) { lastCars = pickKey; $('pick').innerHTML = '<option value="">Choose a driver…</option>' + cars.slice().sort((a, b) => a.entry.raceNumber - b.entry.raceNumber).map((c) => `<option value="${c.carIndex}"${c.carIndex === sel ? ' selected' : ''}>#${esc(c.entry.raceNumber)} ${esc(nameOf(c))}</option>`).join(''); }
+  const car = cars.find((c) => c.carIndex === sel);
+  $('who').innerHTML = car ? `#${esc(car.entry.raceNumber)} ${esc(nameOf(car))}<small>P${car.position} · lap ${car.laps + 1}${car.rating ? ` · ELO ${car.rating.elo} · SR ${car.rating.sr ?? '–'}` : ''}</small>` : '—';
+  $('selHint').textContent = car ? '' : 'click a name';
+  const sets = Object.keys((D.track && D.track.cameraSets) || { set1: 1, set2: 1, Helicam: 1, Onboard: 1 });
+  $('cams').innerHTML = sets.map((k) => `<button data-set="${esc(k)}" class="${k === cam ? 'on' : ''}"${sel == null ? ' disabled' : ''}>${esc(CAM_NAMES[k] || k)}</button>`).join('');
+  for (const b of document.querySelectorAll('[data-rp]')) b.disabled = sel == null;
+  // incidents
+  const incs = st.contacts || [];
+  const incKey = JSON.stringify(incs.map((x) => [x.at, x.count, x.cars.length])) + sel;
+  if (incKey !== lastIncs) {
+    lastIncs = incKey;
+    $('incs').innerHTML = incs.length ? incs.map((x) => {
+      const t = x.sessionTime > 0 ? Math.floor(x.sessionTime / 60000) + ':' + String(Math.floor(x.sessionTime / 1000) % 60).padStart(2, '0') : '';
+      const first = (x.cars.find((c) => c.carIndex === sel) || x.cars[0]).carIndex;
+      return `<div class="inc"><div class="ih"><span class="t">${t}</span><span class="d">${x.lap ? 'Lap ' + x.lap : ''} · ${x.cars.length} car${x.cars.length > 1 ? 's' : ''}${x.count > x.cars.length ? ` <span class="muted">(${x.count} contacts)</span>` : ''}</span>`+
+        `<button data-a="rp" data-i="${first}" data-t="${x.sessionTime}" data-e="${x.endTime}">Watch</button></div>`+
+        `<div class="icars">${x.cars.map((c) => `<button data-a="sel" data-i="${c.carIndex}" class="${c.carIndex === sel ? 'on' : ''}">#${esc(c.number)} ${esc(c.name)}</button>`).join('')}</div></div>`;
+    }).join('') : '<div class="muted">None yet this session</div>';
+  }
+  drawMap();
+  const log = st.log || [];
+  $('log').innerHTML = log.length ? log.map((l) => `<div class="${l.ok ? 'good' : 'bad'}">${new Date(l.at).toLocaleTimeString()} ${esc(l.text)}${l.ok ? '' : ' ✗ ' + esc(l.result)}</div>`).join('') : '<div class="muted">Nothing yet</div>';
+  preview();
+}
+// ---------- track map ----------
+let mapKey = '', mapTf = null;
+const NS = 'http://www.w3.org/2000/svg';
+function drawMap() {
+  const bins = D.map || []; const filled = bins.filter(Boolean).length;
+  const m = (D.settings && D.settings.map) || {};
+  const rot = (+m.rotate || 0) * Math.PI / 180;
+  const tf = (x, y) => { let a = m.flipx ? -x : x, b = m.flipy ? -y : y; if (rot) { const c = Math.cos(rot), sn = Math.sin(rot); [a, b] = [a * c - b * sn, a * sn + b * c]; } return [a, b]; };
+  const key = (D.track && D.track.name) + ':' + filled + ':' + [m.flipx, m.flipy, m.rotate].join(',');
+  if (key !== mapKey) {
+    mapKey = key; mapTf = null;
+    const P = bins.map((q) => q ? tf(q[0], q[1]) : null);
+    const pts = P.filter(Boolean);
+    if (pts.length >= 10) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const W = 400, H = 290, pad = 18, sc = Math.min((W - 2 * pad) / ((x1 - x0) || 1), (H - 2 * pad) / ((y1 - y0) || 1));
+      const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+      mapTf = (x, y) => { const [a, b] = tf(x, y); return [ox + (a - x0) * sc, oy + (b - y0) * sc]; };
+      let path = '', on = false;
+      for (const q of bins) { if (!q) { on = false; continue; } const [x, y] = mapTf(q[0], q[1]); path += (on ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1) + ' '; on = true; }
+      if (filled / bins.length > 0.97) path += 'Z';
+      $('mapTrack').innerHTML = `<path class="tk o" d="${path}"/><path class="tk i" d="${path}"/>`;
+    } else $('mapTrack').innerHTML = '<text class="wait" x="200" y="150">Building the track map…</text>';
+  }
+  if (!mapTf) { $('mapCars').innerHTML = ''; return; }
+  // Cars of the newest incident (its last contact under 15 s ago) in orange.
+  const inc = new Set(); const last = (D.steward && D.steward.contacts || [])[0];
+  if (last && Date.now() - last.last < 15000) for (const c of last.cars) inc.add(c.carIndex);
+  const s = D.session || {};
+  const order = D.cars.slice().sort((a, b) => (a.carIndex === sel) - (b.carIndex === sel) || b.position - a.position);
+  $('mapCars').innerHTML = order.map((c) => {
+    const [x, y] = mapTf(c.x, c.y);
+    const cls = 'car' + (c.carIndex === sel ? ' sel' : '') + (inc.has(c.carIndex) ? ' inc' : '') + (c.carIndex === s.focusedCarIndex ? ' foc' : '') + (c.location >= 2 ? ' pit' : '');
+    return `<g class="${cls}" data-i="${c.carIndex}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="${c.carIndex === sel ? 10 : 8}" fill="#14243a"/><text>${esc(c.entry.raceNumber)}</text></g>`;
+  }).join('');
+}
+$('mapCars').onpointerdown = (e) => { const g = e.target.closest('[data-i]'); if (g) select(+g.dataset.i, true); };
+let raf = 0;
+const es = new EventSource('/stream');
+es.onmessage = (e) => { D = JSON.parse(e.data); keepCamera(); if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+drawPen();
+</script>
+</body>
+</html>

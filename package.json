@@ -1,0 +1,45 @@
+{
+  "name": "mrkone-steward",
+  "productName": "MRKOne Steward",
+  "version": "0.1.0",
+  "description": "Steward app for MRKOne Motorsport: live view, replays, incidents and in-game steward commands for ACC",
+  "main": "src/main.js",
+  "author": "Mark",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "server": "node src/server.js",
+    "fake-acc": "node tools/fake-acc.js",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "nl.mrkone.steward",
+    "productName": "MRKOne Steward",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "public/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "npmRebuild": false,
+    "asarUnpack": [
+      "src/chatkeys.ps1"
+    ]
+  }
+}
