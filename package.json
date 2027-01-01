@@ -1,7 +1,7 @@
 {
   "name": "mrkone-steward",
   "productName": "MRKOne Steward",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Steward app for MRKOne Motorsport: live view, replays, incidents and in-game steward commands for ACC",
   "main": "src/main.js",
   "author": "Mark",
